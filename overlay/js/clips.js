@@ -161,8 +161,76 @@ function showTwitchBlockedNotice() {
   ]);
 }
 
-/* Returns null when nothing was embedded, so there is no cue to track or stop. */
+/* How far past the cue's duration a direct video may run (buffering) before it is cut off. */
+var VIDEO_GRACE_SECONDS = 10;
+
+/*
+    Plays cue.videoUrl in our own <video>. It ends when the video does; the timer is only a
+    ceiling for a stalled download. If the video cannot load, the provider's embed takes its
+    place under the same handle, so stopping the cue still works.
+*/
+function showDirectClip(cue, onFinished) {
+  const video = document.createElement('video');
+  video.autoplay = true;
+  video.playsInline = true;
+  video.muted = !!cue.muted;
+  applyLayout(video, cue);
+  fitToCanvas(video, cue.size, 16 / 9);
+
+  let fallback = null;
+  let done = false;
+  const timer = setTimeout(onFinished, (cue.duration + VIDEO_GRACE_SECONDS) * 1000);
+
+  function release() {
+    done = true;
+    clearTimeout(timer);
+    video.pause();
+    video.remove();
+  }
+
+  video.addEventListener('ended', onFinished);
+  video.addEventListener('error', function () {
+    if (done) {
+      return;
+    }
+    console.warn('Clip video would not load, using the embed instead.');
+    release();
+    fallback = showEmbeddedClip(cue, onFinished);
+    if (!fallback) {
+      onFinished();
+    }
+  });
+
+  video.src = cue.videoUrl;
+  stage.appendChild(video);
+  video.play().catch(function () {
+    if (done) {
+      return;
+    }
+    // A normal browser tab refuses sound without a click; OBS does not.
+    video.muted = true;
+    video.play().catch(function (e) {
+      console.warn('Clip video could not play:', e);
+    });
+  });
+
+  return {
+    element: video,
+    stop: function () {
+      release();
+      if (fallback) {
+        fallback.stop();
+      }
+    },
+  };
+}
+
+/* Returns null when nothing was shown, so there is no cue to track or stop. */
 function showClip(cue, onFinished) {
+  return cue.videoUrl ? showDirectClip(cue, onFinished) : showEmbeddedClip(cue, onFinished);
+}
+
+function showEmbeddedClip(cue, onFinished) {
   const build = CLIP_EMBEDS[cue.provider];
   if (!build) {
     console.warn('Unknown clip provider:', cue.provider);

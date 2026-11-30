@@ -98,7 +98,7 @@
       },
       "size": {
         "label": "Size (%)",
-        "description": "How much of the screen it may fill, as a percentage of its width and height. It is scaled to fit while keeping its shape, so 100 fills the screen as far as its proportions allow.",
+        "description": "How much of the screen it may fill, as a percentage of its width and height. It is scaled to fit while keeping its shape, so 100 fills the screen as far as its proportions allow. Over 100 overflows it, and the edges are cut off.",
         "type": "number",
         "showif": {
           "variable": "media_type",
@@ -159,7 +159,7 @@
       },
       "size": {
         "label": "Size (%)",
-        "description": "How much of the screen it may fill, as a percentage of its width and height. It is scaled to fit while keeping its shape, so 100 fills the screen as far as its proportions allow.",
+        "description": "How much of the screen it may fill, as a percentage of its width and height. It is scaled to fit while keeping its shape, so 100 fills the screen as far as its proportions allow. Over 100 overflows it, and the edges are cut off.",
         "type": "number"
       }
     },
@@ -173,14 +173,24 @@
   },
   "play_clip": {
     "label": "Play Clip",
-    "description": "Looks up one of a Twitch channel's clips and plays it. Uses the connected Twitch account, no extra permissions needed.",
+    "description": "Looks up one of a Twitch channel's clips and plays it. Your own clips play through Twitch's official download API, which needs the broadcaster account authorized with channel:manage:clips.",
     "nodeWidth": 320,
     "form": {
+      "self": {
+        "label": "Play My Clip",
+        "description": "Plays a clip from your own channel.",
+        "type": "boolean"
+      },
       "username": {
         "label": "Channel",
         "description": "Whose clips to play. Wire this from a trigger's Username output.",
         "type": "text",
-        "portType": "string"
+        "portType": "string",
+        "showif": {
+          "variable": "self",
+          "condition": "notEquals",
+          "value": "true"
+        }
       },
       "selection": {
         "label": "Pick",
@@ -229,11 +239,12 @@
       },
       "size": {
         "label": "Size (%)",
-        "description": "How much of the screen it may fill, as a percentage of its width and height. It is scaled to fit while keeping its shape, so 100 fills the screen as far as its proportions allow.",
+        "description": "How much of the screen it may fill, as a percentage of its width and height. It is scaled to fit while keeping its shape, so 100 fills the screen as far as its proportions allow. Over 100 overflows it, and the edges are cut off.",
         "type": "number"
       }
     },
     "defaults": {
+      "self": false,
       "username": "",
       "selection": "random",
       "period_days": 0,

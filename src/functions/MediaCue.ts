@@ -24,7 +24,7 @@ export interface MediaCue {
   position: MediaPosition;
   /**
    * Percentage of the canvas's width and height the media may fill. It is scaled to fit inside
-   * that, keeping its proportions. Not used by sound.
+   * that, keeping its proportions. Over 100 is allowed and overflows the canvas. Not used by sound.
    */
   size: number;
 }
@@ -116,6 +116,6 @@ export function buildMediaCue(values: KeyedObject | undefined): MediaCue | undef
     volume,
     duration: mediaType === 'image' && duration === 0 ? IMAGE_DEFAULT_DURATION : duration,
     position: toPosition(values.position),
-    size: clamp(toNumber(values.size, 50), 1, 100),
+    size: Math.max(1, toNumber(values.size, 50)),
   };
 }

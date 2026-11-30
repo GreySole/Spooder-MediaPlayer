@@ -1,5 +1,10 @@
 {
   "form": {
+    "direct_clips": {
+      "label": "Direct Twitch Clip Playback (unofficial)",
+      "description": "For other channels' clips (yours use Twitch's official API): plays them as plain video, with no warning screen or play button. Uses a private Twitch API that may be against Twitch's terms and can stop working at any time, and it skips content warnings. Off uses Twitch's official embed.",
+      "type": "boolean"
+    },
     "events": {
       "label": "Legacy Event Map",
       "description": "Pre-node configuration, kept so older setups keep firing. New events should use the Play Media node in the event editor, where the asset is picked on the node itself.",
@@ -111,16 +116,11 @@
         },
         "size": {
           "label": "Size (%)",
-          "type": "range",
+          "type": "number",
           "showif": {
             "variable": "media_type",
             "condition": "notEquals",
             "value": "sound"
-          },
-          "options": {
-            "min": 1,
-            "max": 100,
-            "step": 1
           },
           "description": "How much of the screen it may fill, as a percentage of its width and height. It is scaled to fit while keeping its shape, so 100 fills the screen as far as its proportions allow."
         }
@@ -128,6 +128,7 @@
     }
   },
   "defaults": {
+    "direct_clips": false,
     "events": {
       "media_type": "sound",
       "sound_volume": 1.0,

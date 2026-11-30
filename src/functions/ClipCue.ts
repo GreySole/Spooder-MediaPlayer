@@ -15,6 +15,12 @@ export interface ClipCue {
   provider: ParsedClip['provider'];
   /** The provider's own id for the video: Twitch slug, YouTube id, Vimeo id, Streamable shortcode. */
   videoId: string;
+  /**
+   * A direct link to the clip's video file, when the plugin has one. The overlay plays it in a
+   * <video> element - no provider screens, and a real "ended" event - and falls back to the
+   * provider's embed if it will not load.
+   */
+  videoUrl?: string;
   /** Vimeo's unlisted-video hash. */
   hash?: string;
   /** Seconds into the video to start from. */
@@ -77,7 +83,7 @@ function presentation(values: KeyedObject) {
   return {
     muted: values.muted === true || values.muted === 'true',
     position: POSITIONS.includes(values.position) ? (values.position as ClipPosition) : 'center',
-    size: clamp(toNumber(values.size, 60), 1, 100),
+    size: Math.max(1, toNumber(values.size, 60)),
   };
 }
 
@@ -104,6 +110,7 @@ export function buildUrlCue(clip: ParsedClip, values: KeyedObject): ClipCue {
 /** The subset of Helix's Get Clips response this plugin reads. */
 export interface TwitchClip {
   id: string;
+  broadcaster_id?: string;
   title: string;
   broadcaster_name: string;
   view_count: number;

@@ -1,6 +1,8 @@
 import { KeyedObject, OSCMessage, PluginBase, StreamMessage } from '@spooder/plugin-sdk';
 import { buildTwitchCue, buildUrlCue, ClipCue, toNumber } from './functions/ClipCue';
+import { resolveClipVideoUrl } from './functions/DirectClip';
 import { buildMediaCue, MediaCue } from './functions/MediaCue';
+import { resolveOwnClipUrl } from './functions/OfficialClip';
 import { ClipStrategy, findClip } from './functions/TwitchClips';
 import { parseClipUrl } from './providers';
 
@@ -24,6 +26,9 @@ import { parseClipUrl } from './providers';
 export default class MediaPlayer extends PluginBase {
   /** Address prefix the overlay listens on. */
   static readonly OSC_PREFIX = '/media_player';
+
+  /** Bumped by Stop All Media, so a clip still being looked up then does not play afterwards. */
+  private stopCount = 0;
 
   onEvent(type: string, data: StreamMessage) {
     if (type === 'stop_media') {
@@ -85,11 +90,17 @@ export default class MediaPlayer extends PluginBase {
       return;
     }
 
-    this.play(buildUrlCue(clip, values));
+    void this.playClipCue(buildUrlCue(clip, values));
   }
 
   async playTwitchClip(values: KeyedObject) {
-    const result = await findClip(this, String(values.username ?? ''), {
+    // 'Play My Clip' takes the channel from the connected account instead of the node's field.
+    const self = values.self === true || values.self === 'true';
+    const username = self
+      ? String(this.getModule('twitch')?.broadcasterUsername ?? '')
+      : String(values.username ?? '');
+
+    const result = await findClip(this, username, {
       strategy: (values.selection as ClipStrategy) ?? 'random',
       periodDays: Math.max(0, toNumber(values.period_days, 0)),
       maxDuration: Math.max(0, toNumber(values.max_duration, 0)),
@@ -104,7 +115,40 @@ export default class MediaPlayer extends PluginBase {
       `Playing clip '${result.clip.title}' from ${result.clip.broadcaster_name} ` +
         `(${result.clip.view_count} views)`,
     );
-    this.play(buildTwitchCue(result.clip, values));
+    await this.playClipCue(buildTwitchCue(result.clip, values), result.clip.broadcaster_id);
+  }
+
+  /**
+   * Plays a clip cue, first trying for a direct video link so the overlay can skip the embed.
+   * The connected channel's own clips use Twitch's official download API. Anything else - or an
+   * own clip the official API would not give up - uses the unofficial lookup, and only when the
+   * streamer has turned that on. With no link at all the overlay uses the provider's embed.
+   */
+  async playClipCue(cue: ClipCue, clipOwnerId?: string) {
+    if (cue.provider === 'twitch') {
+      const stopsBefore = this.stopCount;
+      const official = await resolveOwnClipUrl(this, cue.videoId, clipOwnerId);
+      if (official.own) {
+        if (official.url) {
+          cue.videoUrl = official.url;
+        } else {
+          this.pluginLog(official.reason ?? 'No official download for this clip.');
+        }
+      }
+
+      const direct = this.settings?.direct_clips;
+      if (!cue.videoUrl && (direct === true || direct === 'true')) {
+        cue.videoUrl = await resolveClipVideoUrl(cue.videoId);
+        if (!cue.videoUrl) {
+          this.pluginLog('No direct video for this clip, using the Twitch embed.');
+        }
+      }
+
+      if (stopsBefore !== this.stopCount) {
+        return;
+      }
+    }
+    this.play(cue);
   }
 
   play(cue: MediaCue | ClipCue) {
@@ -113,6 +157,7 @@ export default class MediaPlayer extends PluginBase {
 
   /** Clears whatever the overlay is currently showing or playing. */
   stopAll() {
+    this.stopCount++;
     this.osc.sendToTCP(`${MediaPlayer.OSC_PREFIX}/stop`, JSON.stringify({ id: 'all' }));
   }
 

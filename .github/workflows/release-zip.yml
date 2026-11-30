@@ -51,7 +51,8 @@ jobs:
             author: pkg.author,
             main: 'index.js',
             version: pkg.version,
-            description: pkg.description
+            description: pkg.description,
+            permissions: pkg.permissions
           };
           require('fs').writeFileSync('./build/manifest.json', JSON.stringify(manifest, null, 2));
           console.log('Created manifest.json:', manifest);
